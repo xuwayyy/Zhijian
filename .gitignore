@@ -1,0 +1,13 @@
+# Windows build and WebView2 test data
+/native/sdk/
+/native/harness/
+/native/wv.zip
+/native/bundle.zip
+/native/*.exe
+/native/*.pdb
+/node_modules/
+*.log
+Thumbs.db
+.DS_Store
+.vscode/
+.idea/

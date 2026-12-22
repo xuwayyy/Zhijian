@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' data: blob:; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' blob:; object-src 'none'; base-uri 'none'">
+<title>纸间 · 论文阅读器</title>
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="top">
+ <button class="brand" data-act="library" title="返回文献库"><img src="logo.svg" alt="">纸间</button>
+ <span class="sep"></span>
+ <button data-act="library" id="back"><i data-i="LibraryBig"></i>文献库</button>
+ <div id="breadcrumb" class="row" hidden>
+  <i data-i="ChevronRight"></i>
+  <span id="docTitle" class="truncate"></span>
+  <button class="ib" id="docStar" data-act="star" title="添加星标"><i data-i="Star"></i></button>
+ </div>
+ <div class="flex"></div>
+ <div id="docActions" class="row" hidden>
+  <button class="ib" title="查找文中内容 (Ctrl+F)" data-act="find"><i data-i="Search"></i></button>
+  <button class="ib" title="文献操作" data-act="menu"><i data-i="Ellipsis"></i></button>
+  <span class="sep"></span>
+ </div>
+ <button class="primary" data-act="import"><i data-i="Plus"></i>导入 PDF</button>
+</header>
+<div id="library" hidden>
+ <aside id="libAside">
+  <nav id="filters"></nav>
+  <div class="groupHead row"><span>我的分组</span><span class="flex"></span><button class="ib" data-act="newGroup" title="新建分组"><i data-i="Plus"></i></button></div>
+  <nav id="groups"></nav>
+  <div class="flex"></div>
+  <div class="storage row"><i data-i="HardDrive"></i><span id="storage"></span></div>
+ </aside>
+ <main id="libMain">
+  <div class="libTitle row"><h1 id="filterName" class="truncate"></h1><span id="count"></span><div class="flex"></div>
+   <label class="search row"><i data-i="Search"></i><input type="search" id="libSearch" placeholder="搜索标题、作者或文件名" aria-label="搜索文献"></label>
+   <button class="outline" data-act="sort"><i data-i="ArrowDownWideNarrow"></i><span id="sortName">导入时间</span><i data-i="ChevronDown"></i></button>
+   <div class="views row"><button class="ib" data-act="list" title="列表视图"><i data-i="LayoutList"></i></button><button class="ib" data-act="grid" title="网格视图"><i data-i="LayoutGrid"></i></button></div>
+  </div>
+  <div id="papers"></div>
+ </main>
+</div>
+<div id="reader" hidden>
+ <aside id="rail">
+  <div id="tabs" class="row">
+   <button data-act="thumbs" class="on"><i data-i="LayoutGrid"></i>缩略图</button>
+   <button data-act="refs"><i data-i="Quote"></i>参考文献</button>
+  </div>
+  <div id="thumbs"></div>
+  <div id="refs" hidden>
+   <div id="refHead"><label class="search row"><i data-i="Search"></i><input id="refSearch" type="search" placeholder="搜索参考文献" aria-label="搜索参考文献"></label></div>
+   <div id="refList"></div>
+  </div>
+  <button id="status" data-act="refs"><i data-i="Quote"></i><span id="statusText">正在识别引用…</span></button>
+ </aside>
+ <main id="mainReader">
+  <div id="bar" class="row">
+   <button class="ib" data-act="rail" title="收起或展开侧栏"><i data-i="PanelLeft"></i></button>
+   <span class="sep"></span>
+   <button class="ib" data-act="prev" title="上一页"><i data-i="ChevronUp"></i></button>
+   <input id="page" title="跳转到页码" aria-label="当前页" inputmode="numeric" value="1"><span id="pageCount">/ 1</span>
+   <button class="ib" data-act="next" title="下一页"><i data-i="ChevronDown"></i></button>
+   <span class="sep"></span>
+   <button class="ib" data-act="zoomOut" title="缩小 (Ctrl+−)"><i data-i="Minus"></i></button>
+   <button id="zoom" data-act="zoom" title="缩放比例">100%</button>
+   <button class="ib" data-act="zoomIn" title="放大 (Ctrl++)"><i data-i="Plus"></i></button>
+   <button class="ib" data-act="fit" title="适合宽度 (Ctrl+0)"><i data-i="MoveHorizontal"></i></button>
+   <div class="flex"></div>
+   <div class="row" id="colors" aria-label="阅读背景"></div>
+   <span class="sep"></span>
+   <button class="ib" data-act="focus" title="专注阅读 (F11)"><i data-i="Maximize"></i></button>
+  </div>
+  <div id="find" class="row float" hidden>
+   <i data-i="Search"></i><input id="query" placeholder="在文中查找" aria-label="查找正文"><span id="results"></span>
+   <button class="ib" data-act="findPrev" title="上一个"><i data-i="ChevronUp"></i></button>
+   <button class="ib" data-act="findNext" title="下一个"><i data-i="ChevronDown"></i></button>
+   <button class="ib" data-act="endFind" title="关闭查找"><i data-i="X"></i></button>
+  </div>
+  <div id="scroller" tabindex="0"><div id="pages"></div></div>
+ </main>
+</div>
+<div id="drop" hidden><div><i data-i="FileUp"></i>松开以导入 PDF</div></div>
+<div id="popup" class="float" role="dialog" aria-label="参考文献详情" hidden></div>
+<div id="menu" class="float" hidden></div>
+<dialog id="dialog"></dialog>
+<div id="toast" role="status" hidden></div>
+<input type="file" id="files" multiple accept=".pdf,application/pdf" hidden>
+<script type="module" src="app.js"></script>
+</body>
+</html>
