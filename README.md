@@ -8,7 +8,7 @@
 
 ## 开始阅读
 
-1. 在发布页的 Assets 中下载 `Zhijian-v1.0.0-win-x64.exe`，双击运行。适用于 Windows 10 / 11 x64，需要 Microsoft Edge WebView2 Runtime 和 .NET Framework 4.8。
+1. 在发布页的 Assets 中下载 `Zhijian-v1.0.1-win-x64.exe`，双击运行。适用于 Windows 10 / 11 x64，需要 Microsoft Edge WebView2 Runtime 和 .NET Framework 4.8。
 2. 第一次打开时，在示例论文摘要中试试 `[1]` 和 `[1, 3]`。组合引用可用弹窗右上角的箭头切换，还可查看、复制对应的参考文献条目。
 3. 把自己的 PDF 拖入窗口，或按 Ctrl+O 批量导入。文献库支持分组、搜索、星标、重命名、去重和删除。删除文献库副本会保留磁盘上的原始文件。
 

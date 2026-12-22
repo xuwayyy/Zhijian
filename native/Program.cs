@@ -18,7 +18,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 internal static class Program
 {
-    internal const string Caption = "纸间 · 论文阅读器 1.0.1 试用版";
+    internal const string Caption = "纸间 · 论文阅读器 1.0.1";
     private static readonly string Root = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Zhijian");
 
@@ -37,17 +37,14 @@ internal static class Program
             if (!first)
             {
                 IntPtr window = FindWindow(null, Caption);
-                if (window == IntPtr.Zero && FindWindow(null, "纸间 · 论文阅读器") != IntPtr.Zero)
+                if (window == IntPtr.Zero)
                 {
-                    MessageBox.Show("旧版纸间正在运行。请先关闭旧版窗口，再打开此试用版。原有文献库和阅读记录会保留。",
+                    MessageBox.Show("纸间已在运行。请先关闭已打开的纸间窗口，再启动 1.0.1 正式版。原有文献库和阅读记录会保留。",
                         Caption, MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
-                if (window != IntPtr.Zero)
-                {
-                    if (IsIconic(window)) ShowWindow(window, 9);
-                    SetForegroundWindow(window);
-                }
+                if (IsIconic(window)) ShowWindow(window, 9);
+                SetForegroundWindow(window);
                 return;
             }
             try
