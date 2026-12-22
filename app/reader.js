@@ -13,9 +13,16 @@ function colors(n){
   $('colors').innerHTML=themes.map(([name,c],i)=>`<button aria-label="${name}背景" aria-pressed="${theme===i}" title="${name}背景" data-act="theme" data-index="${i}" style="--swatch:${c}"></button>`).join('');
   $('pages').style.setProperty('--paper',themes[theme][1]);
   $('pages').classList.toggle('night',theme===4);
+  $('pages').classList.toggle('tinted',theme>0&&theme!==4);
+  document.body.classList.toggle('darkReader',theme===4&&!$('reader').hidden);
 }
 const percent=n=>n+'%';
 const px=n=>n+'px';
+// Budget cached full-size pages by pixels as well as count. Near-viewport
+// pages stay pinned so an eviction never blanks a visible canvas.
+const maxPagePixels=7_000_000, cachePixels=23_000_000;
+const maxCachedPages=7,maxCachedThumbs=18;
+const yieldToUI=()=>globalThis.scheduler?.yield?.()??new Promise(r=>setTimeout(r,0));
 function panel(tab){
   $('rail').classList.toggle('showRefs',tab==='refs');
   $('thumbs').hidden=tab!=='thumbs';$('refs').hidden=tab!=='refs';
@@ -23,16 +30,20 @@ function panel(tab){
   closePopup();
   if(tab==='thumbs')active?.trackThumb();
 }
+let currentAnchor=null;
 function closePopup(){
-  $('popup').hidden=true;
-  $$('.citing').forEach(b=>b.classList.remove('citing'));
+  if(!currentAnchor)return;
+  currentAnchor.classList.remove('citing');
+  currentAnchor=null;
+  const box=$('popup');
+  box.hidden=true;box.onclick=null;box.replaceChildren();
 }
 function showPopup(anchor,ids,index=0){
   closePopup();
   const refs=ids.map(id=>active?.refMap.get(id)).filter(Boolean);
   const r=refs[index];if(!r)return;
   const box=$('popup'),rect=anchor.getBoundingClientRect();
-  anchor.classList.add('citing');
+  currentAnchor=anchor;anchor.classList.add('citing');
   const group=refs.length>1;
   box.innerHTML=`<div class="popHead row">
      ${icon('Quote',17)} 参考文献 <span class="popLabel truncate">${esc(r.label)}</span>
@@ -151,9 +162,12 @@ class Session{
     this.references=[];this.refMap=new Map();this.indexing=true;
     this.zoom=doc.zoom||'auto';this.selected=doc.page||1;this.closed=false;
     this.findHits=[];this.findIdx=-1;
+    this.near=new Set();this.cache=new Set();
+    this.thumbs=new Set();this.thumbCache=new Map();
   }
   async start(){
     const d=this.doc;
+    document.body.classList.toggle('darkReader',theme===4);
     $('pages').replaceChildren();$('thumbs').replaceChildren();
     $('refs').hidden=true;$('refSearch').value=$('query').value='';
     $('find').hidden=true;$('results').textContent='';
@@ -178,26 +192,86 @@ class Session{
     this.layout(false);
     this.goto(this.selected,d.ratio||0);
     this.io=new IntersectionObserver(entries=>{
+      if(this.closed)return;
       for(const e of entries){
-        if(this.closed)return;
         const p=this.pages[e.target.dataset.page-1];
         p.visible=e.isIntersecting;
-        if(p.visible)this.paint(p);
-        else if(p.task||p.rendered)this.clear(p);
+        if(p.visible){
+          this.near.add(p);
+          if(this.cache.delete(p))this.cache.add(p);
+        }else{
+          this.near.delete(p);
+          if(p.rendering&&!p.rendered)this.clear(p);
+        }
       }
+      this.trim();
+      this.drawNext();
     },{root:$('scroller'),rootMargin:'650px 160px'});
     this.tio=new IntersectionObserver(entries=>{
+      if(this.closed)return;
       for(const e of entries){
         const p=this.pages[e.target.dataset.page-1];
-        if(!e.isIntersecting||this.closed||p.thumbLoaded)continue;
-        p.thumbLoaded=true;
-        const src=p.n===1&&d.cover?Promise.resolve(d.cover):thumbnail(pdf,p.n);
-        src.then(url=>{if(!this.closed)p.thumb.firstChild.style.backgroundImage='url('+url+')'}).catch(()=>{p.thumbLoaded=false});
+        if(e.isIntersecting){
+          this.thumbs.add(p);
+          const src=this.thumbCache.get(p)||(p.n===1&&d.cover);
+          if(src)this.setThumb(p,src);
+        }else{
+          this.thumbs.delete(p);
+          p.thumb.firstChild.style.backgroundImage='';
+          p.thumbFailed=false;
+        }
       }
+      this.scheduleThumb();
     },{root:$('thumbs'),rootMargin:'250px'});
     this.pages.forEach(p=>{this.io.observe(p.el);this.tio.observe(p.thumb)});
     d.opened=Date.now();saveDoc(d);
     this.index();renderRefs();
+  }
+  setThumb(p,src){
+    this.thumbCache.delete(p);this.thumbCache.set(p,src);
+    if(this.thumbCache.size>maxCachedThumbs)this.thumbCache.delete(this.thumbCache.keys().next().value);
+    if(this.thumbs.has(p))p.thumb.firstChild.style.backgroundImage='url('+src+')';
+  }
+  scheduleThumb(){
+    if(this.closed||this.thumbBusy||this.thumbTimer)return;
+    this.thumbTimer=setTimeout(async()=>{
+      this.thumbTimer=0;
+      if(this.closed)return;
+      if(this.drawing||this.scrolling){this.scheduleThumb();return}
+      const p=Array.from(this.thumbs).find(p=>!p.thumbFailed&&!p.thumb.firstChild.style.backgroundImage);
+      if(!p)return;
+      this.thumbBusy=true;
+      try{
+        const src=await thumbnail(this.pdf,p.n,300,p.canvas);
+        if(!this.closed)this.setThumb(p,src);
+      }catch{p.thumbFailed=true}
+      finally{this.thumbBusy=false;this.scheduleThumb()}
+    },45);
+  }
+  trim(){
+    let pixels=0;
+    for(const p of this.cache)pixels+=p.pixels;
+    for(const p of this.cache){
+      if(pixels<=cachePixels&&this.cache.size<=maxCachedPages)break;
+      if(this.near.has(p))continue;
+      pixels-=p.pixels;this.clear(p);
+    }
+  }
+  async drawNext(){
+    if(this.closed||this.drawing)return;
+    const p=Array.from(this.near).filter(p=>!p.rendered&&!p.failed)
+      .sort((a,b)=>Math.abs(a.n-this.selected)-Math.abs(b.n-this.selected))[0];
+    if(!p)return;
+    this.drawing=true;
+    try{await this.paint(p)}
+    finally{
+      this.drawing=false;
+      if(!this.closed)this.drawNext();
+    }
+  }
+  textFor(p,page){
+    // Share concurrent requests from indexing and the visible text layer.
+    return p.textRequest??=page.getTextContent().finally(()=>{p.textRequest=null});
   }
   async index(){
     const all=[];
@@ -207,7 +281,7 @@ class Session{
         if(this.closed)return;
         try{
           const page=await this.pdf.getPage(p.n),vp=page.getViewport({scale:1});
-          const data=pageText(await page.getTextContent(),vp);
+          const data=pageText(await this.textFor(p,page),vp);
           if(this.closed)return;
           if(Math.abs(vp.width-p.width)>.5||Math.abs(vp.height-p.height)>.5){
             const pos=this.position();
@@ -239,7 +313,7 @@ class Session{
         this.indexing=false;
         $('statusText').textContent=this.references.length?'已识别 '+this.references.length+' 条参考文献':this.noText?'此文档没有文字层':'未识别到参考文献';
         renderRefs();
-        for(const p of this.pages)if(p.rendered)this.annotate(p);
+        for(const p of this.cache)this.annotate(p);
         if($('query').value)this.find();
       }
     }
@@ -262,37 +336,56 @@ class Session{
     }).catch(()=>{});
   }
   clear(p){
-    p.epoch++;p.task?.cancel();p.task=null;p.rendered=false;p.rendering=false;
-    p.el.querySelectorAll('canvas').forEach(c=>{c.width=0;c.height=0});
+    this.cache.delete(p);
+    p.epoch++;p.task?.cancel();p.task=null;p.rendered=false;p.rendering=false;p.failed=false;
+    if(p.canvas)p.canvas.width=p.canvas.height=0;
+    p.canvas=null;p.pixels=0;
     p.el.replaceChildren();p.layer=p.spans=p.marks=null;
   }
   async paint(p){
     if(this.closed||p.rendered||p.rendering)return;
     p.rendering=true;const epoch=++p.epoch;
+    let page,canvas;
     try{
-      const page=await this.pdf.getPage(p.n);
+      page=await this.pdf.getPage(p.n);
       if(this.closed||p.epoch!==epoch)return;
       const scale=p.el.clientWidth/page.getViewport({scale:1}).width;
       const vp=page.getViewport({scale});
-      const factor=Math.min(Math.max(1.5,devicePixelRatio),2.5,Math.sqrt(14000000/(vp.width*vp.height)),16000/Math.max(vp.width,vp.height));
-      const canvas=document.createElement('canvas');
-      canvas.width=Math.max(1,Math.round(vp.width*factor));canvas.height=Math.max(1,Math.round(vp.height*factor));
+      const factor=Math.min(Math.max(1.5,devicePixelRatio),2,Math.sqrt(maxPagePixels/(vp.width*vp.height)),16000/Math.max(vp.width,vp.height));
+      canvas=document.createElement('canvas');
+      canvas.width=Math.max(1,Math.floor(vp.width*factor));canvas.height=Math.max(1,Math.floor(vp.height*factor));
       p.task=page.render({canvas,viewport:vp,transform:[factor,0,0,factor,0,0]});
       await p.task.promise;
       if(this.closed||p.epoch!==epoch)return;
-      p.task=null;p.el.replaceChildren(canvas);
+      p.task=null;p.canvas=canvas;p.pixels=canvas.width*canvas.height;p.el.replaceChildren(canvas);
       const container=document.createElement('div');container.className='textLayer';container.lang='en';
       container.style.setProperty('--total-scale-factor',scale*vp.userUnit);
       const marks=document.createElement('div');marks.className='marks';
       const layer=document.createElement('div');layer.className='citeLayer';
-      p.el.append(container,marks,layer);
+      // PDF.js measures text as it appends each span. Build the entire
+      // layer off-DOM to avoid a style/layout flush for every table cell.
       try{
-        const textContentSource=await page.getTextContent();
+        const textContentSource=await this.textFor(p,page);
         if(this.closed||p.epoch!==epoch)return;
-        const text=new pdfjs.TextLayer({textContentSource,container,viewport:vp});
+        const {items,styles,lang}=textContentSource;
+        // Split dense tables into batches, yielding between batches. No
+        // live DOM mutations until the last span is ready.
+        let cursor=0;
+        const source=items.length<=600?textContentSource:new ReadableStream({
+          async pull(controller){
+            if(cursor)await yieldToUI();
+            if(epoch!==p.epoch){controller.close();return}
+            const end=Math.min(cursor+400,items.length);
+            controller.enqueue({items:items.slice(cursor,end),styles:cursor?{}:styles,lang});
+            cursor=end;
+            if(cursor===items.length)controller.close();
+          }
+        });
+        const text=new pdfjs.TextLayer({textContentSource:source,container,viewport:vp});
         await text.render();
         if(this.closed||p.epoch!==epoch)return;
         p.spans=text.textDivs;
+        p.el.append(container);
         // Browser fallback fonts can differ between canvas and DOM (in
         // particular in a zh-CN window). Calibrate entire runs in one
         // read pass then one write pass, before measuring substrings.
@@ -310,13 +403,21 @@ class Session{
         for(const [span,adjusted] of corrections)span.style.setProperty('--scale-x',adjusted);
       }catch(e){console.warn('跳过文字层',e)}
       if(this.closed||p.epoch!==epoch)return;
+      p.el.append(marks,layer);
       p.layer=layer;p.marks=marks;p.rendered=true;
+      this.cache.add(p);this.trim();
       if(!this.indexing)this.annotate(p);
       this.mark(p);
     }catch(e){
       if(this.closed||p.epoch!==epoch||e.name==='RenderingCancelledException')return;
-      console.warn(e);p.el.innerHTML='<p class="empty">此页无法渲染</p>';
-    }finally{if(p.epoch===epoch)p.rendering=false}
+      console.warn(e);this.clear(p);p.failed=true;p.el.innerHTML='<p class="empty">此页无法渲染</p>';
+    }finally{
+      if(canvas&&p.canvas!==canvas)canvas.width=canvas.height=0;
+      // PDF.js retains decoded images and drawing operators independently
+      // of the HTML canvas. Once painted we only need the pixels.
+      if(page&&!page.destroyed)page.cleanup();
+      if(p.epoch===epoch){p.task=null;p.rendering=false}
+    }
   }
   sizePage(p){
     p.el.style.width=px(Math.round(p.width*this.scale));
@@ -328,14 +429,16 @@ class Session{
     const pos=this.position();
     const avail=$('scroller').clientWidth-52,base=this.pages[0].width*(96/72);
     const pct=this.zoom==='auto'?Math.min(100,Math.floor(avail/base*100)):this.zoom==='fit'?Math.floor(avail/base*100):this.zoom;
-    this.pct=clamp(pct,10,400);this.scale=this.pct/75;
+    const next=clamp(pct,10,400);
+    if(restore&&this.pct===next&&this.dpr===devicePixelRatio){closePopup();return}
+    this.pct=next;this.scale=this.pct/75;this.dpr=devicePixelRatio;
     $('zoom').textContent=percent(this.pct);
     for(const p of this.pages){
-      if(p.task||p.rendered||p.rendering)this.clear(p);
+      if(p.failed||p.task||p.rendered||p.rendering)this.clear(p);
       this.sizePage(p);
     }
     if(restore)this.goto(pos.n,pos.ratio);
-    this.pages.filter(p=>p.visible).forEach(p=>this.paint(p));
+    this.drawNext();
     closePopup();
   }
   position(){
@@ -371,6 +474,9 @@ class Session{
   scroll(){
     if(!this.pages.length||this.closed)return;
     closePopup();
+    this.scrolling=true;
+    clearTimeout(this.settled);
+    this.settled=setTimeout(()=>{this.scrolling=false},125);
     const pos=this.position();
     if(this.selected!==pos.n)this.select(pos.n);
     this.doc.ratio=pos.ratio;
@@ -438,11 +544,13 @@ class Session{
     this.pages.forEach(p=>this.mark(p));
   }
   stop(){
-    this.closed=true;clearTimeout(this.timer);this.io?.disconnect();this.tio?.disconnect();this.worker?.terminate();
+    this.closed=true;clearTimeout(this.timer);clearTimeout(this.settled);clearTimeout(this.thumbTimer);
+    this.io?.disconnect();this.tio?.disconnect();this.worker?.terminate();
     if(this.pages.length)saveDoc(this.doc);
     this.pages.forEach(p=>this.clear(p));this.pdf?.destroy().catch(()=>{});
+    this.near.clear();this.cache.clear();this.thumbs.clear();this.thumbCache.clear();
     $('pages').replaceChildren();$('thumbs').replaceChildren();
-    $('reader').classList.remove('hideRail');document.body.classList.remove('focus');
+    $('reader').classList.remove('hideRail');document.body.classList.remove('focus','darkReader');
     document.querySelector('[data-act=focus]').innerHTML=icon('Maximize');
     closePopup();
   }
@@ -454,9 +562,18 @@ export const reader={
     colors(theme);
     $('scroller').onscroll=()=>active?.scroll();
     $('refList').onscroll=closePopup;
-    $('scroller').addEventListener('wheel',ev=>{
-      if(ev.ctrlKey&&active){ev.preventDefault();active.step(ev.deltaY<0?1:-1)}
-    },{passive:false});
+    // Ordinary wheel events stay on the compositor, even if a PDF is busy.
+    const sc=$('scroller');
+    const zoomWheel=ev=>{
+      if(!ev.ctrlKey){disarm();return}
+      if(active&&ev.deltaY){ev.preventDefault();active.step(ev.deltaY<0?1:-1)}
+    };
+    const disarm=()=>sc.removeEventListener('wheel',zoomWheel);
+    window.addEventListener('keydown',ev=>{
+      if(ev.key==='Control'&&!ev.repeat)sc.addEventListener('wheel',zoomWheel,{passive:false});
+    });
+    window.addEventListener('keyup',ev=>{if(!ev.ctrlKey)disarm()});
+    window.addEventListener('blur',disarm);
     $('refSearch').oninput=renderRefs;
     $('refList').onclick=ev=>{
       const b=ev.target.closest('[data-ref]');

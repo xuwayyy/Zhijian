@@ -88,11 +88,12 @@ aside{width:var(--rail);border-right:1px solid var(--line);display:flex;flex:non
 #query{width:176px;margin:0 8px;color:var(--ink)}
 #results{font-size:12px;min-width:44px;text-align:center}
 #find button{width:26px;height:26px}
-#scroller{position:relative;overflow:auto;flex:1;min-height:0;background:#eaeef1;outline:none;overflow-anchor:none}
+#scroller{position:relative;overflow:auto;flex:1;min-height:0;background:#eaeef1;outline:none;overflow-anchor:none;will-change:scroll-position}
 #scroller::-webkit-scrollbar-thumb{border-width:2px;background-color:#bec8cd}
 #pages{display:flex;flex-direction:column;align-items:center;gap:20px;padding:22px 20px 40px;min-width:100%;width:max-content}
-.page{position:relative;flex:none;box-shadow:0 2px 9px #17223313,0 0 1px 1px #364e5710;background:var(--paper);isolation:isolate}
-.page canvas{display:block;position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:multiply;pointer-events:none}
+.page{position:relative;flex:none;box-shadow:0 2px 9px #17223313,0 0 1px 1px #364e5710;background:var(--paper);contain:layout paint style;isolation:isolate}
+.page canvas{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.tinted .page canvas{mix-blend-mode:multiply}
 .night .page canvas{filter:invert(1) hue-rotate(180deg) brightness(.85);mix-blend-mode:screen}
 .textLayer{position:absolute;text-align:initial;inset:0;overflow:clip;line-height:1;text-size-adjust:none;forced-color-adjust:none;transform-origin:0 0;caret-color:CanvasText;user-select:text;--min-font-size:1;--text-scale-factor:calc(var(--total-scale-factor) * var(--min-font-size));--min-font-size-inv:calc(1 / var(--min-font-size))}
 .textLayer :is(span,br){color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0 0;--font-height:0;font-size:calc(var(--text-scale-factor) * var(--font-height));--scale-x:1;--rotate:0deg;transform:rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv))}
@@ -247,23 +248,23 @@ select#entry{appearance:auto;cursor:pointer}
   #colors{gap:7px}
   .libTitle{padding:14px 10px}
 }
-body:has(#reader:not([hidden]) .night) #scroller{background:#182029}
-body:has(#reader:not([hidden]) .night) #rail,body:has(#reader:not([hidden]) .night) :is(#top,#tabs,#status,#bar){background:#222d37;color:#d6e3e6;border-color:#354552}
-body:has(#reader:not([hidden]) .night) :is(#bar,#top,#rail) :is(button,#pageCount,#page,svg){color:#d3e2e8}
-body:has(#reader:not([hidden]) .night) :is(#bar,#top,#rail) button:hover:not(.thumb,[data-act=theme]){background:#304250}
-body:has(#reader:not([hidden]) .night) :is(.sep){background:#4c5c67}
-body:has(#reader:not([hidden]) .night) :is(#tabs,#rail) :is(.on,.on svg,.selected,.citing,.refItem span){color:#70d8bb}
-body:has(#reader:not([hidden]) .night) :is(.refItem,#page){border-color:#455763}
-body:has(#reader:not([hidden]) .night) .refItem.citing{background:#344853}
-body:has(#reader:not([hidden]) .night) .refItem small{color:#abbac4}
-body:has(#reader:not([hidden]) .night) .thumb .mini{filter:brightness(.72)}
-body:has(#reader:not([hidden]) .night) #colors button:last-child{border-color:#91a2b0;outline-color:#78daba}
-body:has(#reader:not([hidden]) .night) #refHead .search{color:#dde6ea;background:#293641;border-color:#455763}
-body:has(#reader:not([hidden]) .night) :is(#popup,#popup:before,#find,#menu,#dialog){background:#303f4c;border-color:#435563;color:#deebf2}
-body:has(#reader:not([hidden]) .night) :is(.popLabel,.popHead,.popFoot button:last-child){color:#95e6cc}
-body:has(#reader:not([hidden]) .night) :is(.popContent h3,#query,#menu button){color:#edf7fb}
-body:has(#reader:not([hidden]) .night) :is(.detail,.detail svg,.raw,.pager,.popHead .ib,.popFoot,.popFoot button,#find button,#dialog p,#dialog .ib){color:#c0cfd8;border-color:#495865}
-body:has(#reader:not([hidden]) .night) :is(#popup,#menu,#find) button:hover{background:#425765}
-body:has(#reader:not([hidden]) .night) #menu button.danger{color:#ff999b}
-body:has(#reader:not([hidden]) .night) #entry{background:#24313c;border-color:#607986}
-body:has(#reader:not([hidden]) .night) #menu hr{background:#435563}
+body.darkReader #scroller{background:#182029}
+body.darkReader #rail,body.darkReader :is(#top,#tabs,#status,#bar){background:#222d37;color:#d6e3e6;border-color:#354552}
+body.darkReader :is(#bar,#top,#rail) :is(button,#pageCount,#page,svg){color:#d3e2e8}
+body.darkReader :is(#bar,#top,#rail) button:hover:not(.thumb,[data-act=theme]){background:#304250}
+body.darkReader :is(.sep){background:#4c5c67}
+body.darkReader :is(#tabs,#rail) :is(.on,.on svg,.selected,.citing,.refItem span){color:#70d8bb}
+body.darkReader :is(.refItem,#page){border-color:#455763}
+body.darkReader .refItem.citing{background:#344853}
+body.darkReader .refItem small{color:#abbac4}
+body.darkReader .thumb .mini{filter:brightness(.72)}
+body.darkReader #colors button:last-child{border-color:#91a2b0;outline-color:#78daba}
+body.darkReader #refHead .search{color:#dde6ea;background:#293641;border-color:#455763}
+body.darkReader :is(#popup,#popup:before,#find,#menu,#dialog){background:#303f4c;border-color:#435563;color:#deebf2}
+body.darkReader :is(.popLabel,.popHead,.popFoot button:last-child){color:#95e6cc}
+body.darkReader :is(.popContent h3,#query,#menu button){color:#edf7fb}
+body.darkReader :is(.detail,.detail svg,.raw,.pager,.popHead .ib,.popFoot,.popFoot button,#find button,#dialog p,#dialog .ib){color:#c0cfd8;border-color:#495865}
+body.darkReader :is(#popup,#menu,#find) button:hover{background:#425765}
+body.darkReader #menu button.danger{color:#ff999b}
+body.darkReader #entry{background:#24313c;border-color:#607986}
+body.darkReader #menu hr{background:#435563}

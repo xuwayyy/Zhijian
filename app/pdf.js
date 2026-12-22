@@ -8,16 +8,35 @@ export async function loadPDF(blob){
     data:new Uint8Array(await blob.arrayBuffer()),cMapPacked:true,
     cMapUrl:base+'cmaps/',standardFontDataUrl:base+'standard_fonts/',
     wasmUrl:base+'wasm/',iccUrl:base+'iccs/',isEvalSupported:false,enableXfa:false,
-    useSystemFonts:true,stopAtErrors:false
+    canvasMaxAreaInBytes:32*1024*1024,useSystemFonts:true,stopAtErrors:false
   });
   try{return await loading.promise}catch(e){await loading.destroy();throw e}
 }
-export async function thumbnail(pdf,n,w=324){
-  const p=await pdf.getPage(n), v=p.getViewport({scale:w/p.getViewport({scale:1}).width});
+export async function thumbnail(pdf,n,w=324,source=null){
   const canvas=document.createElement('canvas');
-  canvas.width=w;canvas.height=Math.min(2500,Math.ceil(v.height));
-  await p.render({canvas,viewport:v}).promise;
-  const src=canvas.toDataURL('image/jpeg',0.88);canvas.width=0;return src;
+  let page;
+  try{
+    canvas.width=w;
+    if(source?.width&&source.height){
+      canvas.height=Math.min(2500,Math.ceil(w*source.height/source.width));
+      canvas.getContext('2d',{alpha:false}).drawImage(source,0,0,w,canvas.height);
+    }else{
+      page=await pdf.getPage(n);
+      const viewport=page.getViewport({scale:w/page.getViewport({scale:1}).width});
+      canvas.height=Math.min(2500,Math.ceil(viewport.height));
+      await page.render({canvas,viewport}).promise;
+    }
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.88));
+    if(!blob)throw new Error('缩略图编码失败');
+    return await new Promise((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+  }finally{
+    canvas.width=canvas.height=0;
+    if(page&&!page.destroyed)page.cleanup();
+  }
 }
 // Many preprints have no embedded Title or Author fields. Accept a
 // prominent first-page heading only when it is larger than the body.

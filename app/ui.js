@@ -20,7 +20,11 @@ export function toast(msg,delay=2600){
   $('toast').textContent=msg;$('toast').hidden=false;
   if(delay)toastTimer=setTimeout(()=>$('toast').hidden=true,delay);
 }
-export const hideMenu=()=>$('menu').hidden=true;
+export function hideMenu(){
+  const el=$('menu');
+  if(el.hidden)return;
+  el.hidden=true;el.onclick=null;
+}
 export function menu(b,entries){
   const el=$('menu');
   el.innerHTML=entries.map((e,i)=>!e?'<hr>':`<button class="${e[3]||''}" data-n="${i}">${icon(e[0],16)}<span class="truncate">${esc(e[1])}</span>${e[4]?icon('Check',16):''}</button>`).join('');
