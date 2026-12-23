@@ -1,0 +1,18 @@
+Bergamot Translator and English to Simplified Chinese model
+
+The unmodified bergamot-translator-worker.js and .wasm files are from
+@browsermt/bergamot-translator 0.4.9 (MPL 2.0, see LICENSE-bergamot).
+Sources and build instructions are available at
+https://github.com/browsermt/bergamot-translator/tree/8cc5d0495479c9ec56eafafd6bcd7fb5b929ca98
+https://www.npmjs.com/package/@browsermt/bergamot-translator/v/0.4.9
+
+Mozilla Firefox Translations en -> zh-Hans v2.2 (see LICENSE-models).
+Model, lexical shortlist and both SentencePiece vocabularies are unmodified.
+https://github.com/mozilla/firefox-translations-models
+https://github.com/mozilla/translations
+https://firefox.settings.services.mozilla.com/v1/buckets/main/collections/translations-models/records
+The original records in metadata.json list filenames, versions, SHA-256
+digests and locations. Original files can be obtained by appending each
+attachment.location to https://firefox-settings-attachments.cdn.mozilla.net/
+
+All translation resources used by the app are packaged locally.

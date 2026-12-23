@@ -1,6 +1,7 @@
 import {read,saveDoc} from './storage.js';
 import {$,$$,esc,icon,ib,menu,clamp,toast} from './ui.js';
 import {loadPDF,pdfjs,pageText,linkHits,thumbnail} from './pdf.js';
+import {initTranslation,closeTranslation,stopTranslation} from './translation.js';
 
 const themes=[
   ['纯白','#ffffff'],['暖杏','#faf1db'],['青瓷','#e2f1e6'],['雾蓝','#e6eef9'],['夜读','#29323c']
@@ -39,6 +40,7 @@ function closePopup(){
   box.hidden=true;box.onclick=null;box.replaceChildren();
 }
 function showPopup(anchor,ids,index=0){
+  closeTranslation();
   closePopup();
   const refs=ids.map(id=>active?.refMap.get(id)).filter(Boolean);
   const r=refs[index];if(!r)return;
@@ -425,6 +427,7 @@ class Session{
     p.thumb.firstChild.style.aspectRatio=p.width+'/'+p.height;
   }
   layout(restore=true){
+    closeTranslation();
     if(!this.pages.length||this.closed)return;
     const pos=this.position();
     const avail=$('scroller').clientWidth-52,base=this.pages[0].width*(96/72);
@@ -473,6 +476,7 @@ class Session{
   }
   scroll(){
     if(!this.pages.length||this.closed)return;
+    closeTranslation();
     closePopup();
     this.scrolling=true;
     clearTimeout(this.settled);
@@ -544,6 +548,7 @@ class Session{
     this.pages.forEach(p=>this.mark(p));
   }
   stop(){
+    stopTranslation();
     this.closed=true;clearTimeout(this.timer);clearTimeout(this.settled);clearTimeout(this.thumbTimer);
     this.io?.disconnect();this.tio?.disconnect();this.worker?.terminate();
     if(this.pages.length)saveDoc(this.doc);
@@ -559,6 +564,7 @@ class Session{
 export const reader={
   get doc(){return active?.doc},
   init(){
+    initTranslation(closePopup);
     colors(theme);
     $('scroller').onscroll=()=>active?.scroll();
     $('refList').onscroll=closePopup;
@@ -597,6 +603,7 @@ export const reader={
       }
     };
     window.addEventListener('resize',()=>{
+      closeTranslation();
       closePopup();clearTimeout(timer);timer=setTimeout(()=>active?.layout(),120);
     });
   },
@@ -628,6 +635,7 @@ export const reader={
   },
   key(e){
     if(e.key==='Escape'){
+      if(closeTranslation())return;
       if(!$('popup').hidden)closePopup();
       else if(!$('find').hidden)this.action('endFind');
       else if(document.body.classList.contains('focus'))this.action('focus');
@@ -635,7 +643,7 @@ export const reader={
     }
     const act=e.key==='F11'?'focus':e.ctrlKey?({'f':'find','+':'zoomIn','=':'zoomIn','-':'zoomOut','0':'fit'})[e.key.toLowerCase()]:null;
     if(act){e.preventDefault();this.action(act);return}
-    if(e.target.matches('input,textarea,select')||e.ctrlKey||e.altKey)return;
+    if(e.target.matches('input,textarea,select')||e.ctrlKey||e.altKey||e.shiftKey)return;
     if(e.key==='PageDown'||e.key==='PageUp'||e.key==='ArrowDown'||e.key==='ArrowUp'){
       e.preventDefault();$('scroller').scrollTop+=(e.key.endsWith('Down')?1:-1)*(e.key.startsWith('Page')?$('scroller').clientHeight*.88:48);
     }else if(e.key==='Home')active.goto(1);

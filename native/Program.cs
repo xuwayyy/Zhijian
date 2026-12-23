@@ -13,12 +13,12 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly: AssemblyTitle("纸间 · 论文阅读器")]
 [assembly: AssemblyProduct("纸间")]
-[assembly: AssemblyVersion("1.0.1.0")]
-[assembly: AssemblyFileVersion("1.0.1.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 
 internal static class Program
 {
-    internal const string Caption = "纸间 · 论文阅读器 1.0.1";
+    internal const string Caption = "纸间 · 论文阅读器 1.1.0";
     private static readonly string Root = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Zhijian");
 
@@ -39,7 +39,7 @@ internal static class Program
                 IntPtr window = FindWindow(null, Caption);
                 if (window == IntPtr.Zero)
                 {
-                    MessageBox.Show("纸间已在运行。请先关闭已打开的纸间窗口，再启动 1.0.1 正式版。原有文献库和阅读记录会保留。",
+                    MessageBox.Show("纸间已在运行。请先关闭已打开的纸间窗口，再启动 1.1.0 正式版。原有文献库和阅读记录会保留。",
                         Caption, MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
